@@ -1,0 +1,73 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum KeyStatus {
+  ACTIVE
+  REVOKED
+  ERROR
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  name         String?
+  passwordHash String
+  role         Role         @default(USER)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  apiKeys      ApiKey[]
+  sessions     AppSession[]
+}
+
+model AppSession {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Inbound {
+  id          String   @id @default(cuid())
+  panelId     Int
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  apiKeys     ApiKey[]
+
+  @@unique([panelId])
+}
+
+model ApiKey {
+  id             String    @id @default(cuid())
+  userId         String
+  inboundId      String
+  name           String
+  clientEmail    String
+  clientId       String
+  subscriptionUrl String?
+  rawResponse    String?
+  status         KeyStatus @default(ACTIVE)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  revokedAt      DateTime?
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  inbound        Inbound   @relation(fields: [inboundId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([inboundId])
+}
